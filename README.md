@@ -20,6 +20,12 @@ PushPlus integration follows the same pattern as the stock project you shared:
 - markdown push
 - automatic message chunking for long reports
 
+SMTP email delivery is also supported and can run together with PushPlus:
+
+- generic SMTP server
+- multiple recipients with comma-separated `EMAIL_TO`
+- both channels can deliver the same report in one run
+
 ## Journal Whitelist
 
 - Science
@@ -78,6 +84,8 @@ Send a report immediately:
 python main.py --force
 ```
 
+If both PushPlus and SMTP are configured, the same report will be sent to both channels.
+
 ## GitHub Actions
 
 The workflow is in [`.github/workflows/weekly_photonic_papers.yml`](.github/workflows/weekly_photonic_papers.yml).
@@ -93,6 +101,14 @@ Required GitHub repository secrets:
 
 - `PUSHPLUS_TOKEN`
 - `PUSHPLUS_TOPIC` optional
+- `SMTP_HOST`
+- `SMTP_PORT`
+- `SMTP_USERNAME`
+- `SMTP_PASSWORD`
+- `SMTP_USE_STARTTLS` optional
+- `SMTP_USE_SSL` optional
+- `EMAIL_FROM`
+- `EMAIL_TO`
 - `OPENALEX_MAILTO` recommended
 
 Recommended repository variables are not required because the workflow already sets:
@@ -110,4 +126,5 @@ Recommended repository variables are not required because the workflow already s
 - [src/photonic_paper_push/service.py](src/photonic_paper_push/service.py)
 - [src/photonic_paper_push/scoring.py](src/photonic_paper_push/scoring.py)
 - [src/photonic_paper_push/pushplus.py](src/photonic_paper_push/pushplus.py)
+- [src/photonic_paper_push/email_sender.py](src/photonic_paper_push/email_sender.py)
 - [data/push_history.json](data/push_history.json) generated after successful runs

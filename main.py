@@ -20,7 +20,7 @@ from photonic_paper_push.service import PaperPushService  # noqa: E402
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Photonic paper weekly push service")
-    parser.add_argument("--dry-run", action="store_true", help="Generate report without sending PushPlus")
+    parser.add_argument("--dry-run", action="store_true", help="Generate report without sending notifications")
     parser.add_argument("--force", action="store_true", help="Run even if today is not the scheduled push day")
     parser.add_argument("--print-report", action="store_true", help="Print the full markdown report to stdout")
     return parser.parse_args()

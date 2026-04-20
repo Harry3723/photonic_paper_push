@@ -26,6 +26,18 @@ def _get_int(name: str, default: int) -> int:
     return int(value)
 
 
+def _get_bool(name: str, default: bool) -> bool:
+    value = os.getenv(name)
+    if value is None or value == "":
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _get_csv(name: str) -> list[str]:
+    value = os.getenv(name, "")
+    return [item.strip() for item in value.split(",") if item.strip()]
+
+
 @dataclass
 class Config:
     project_root: Path
@@ -35,6 +47,14 @@ class Config:
     pushplus_topic: str | None
     pushplus_api_url: str
     pushplus_max_bytes: int
+    smtp_host: str | None
+    smtp_port: int
+    smtp_username: str | None
+    smtp_password: str | None
+    smtp_use_starttls: bool
+    smtp_use_ssl: bool
+    email_from: str | None
+    email_to: list[str]
     openalex_mailto: str | None
     push_frequency: str
     push_weekday: int
@@ -60,6 +80,14 @@ class Config:
             pushplus_topic=os.getenv("PUSHPLUS_TOPIC"),
             pushplus_api_url=os.getenv("PUSHPLUS_API_URL", "https://www.pushplus.plus/send"),
             pushplus_max_bytes=_get_int("PUSHPLUS_MAX_BYTES", 20000),
+            smtp_host=os.getenv("SMTP_HOST"),
+            smtp_port=_get_int("SMTP_PORT", 587),
+            smtp_username=os.getenv("SMTP_USERNAME"),
+            smtp_password=os.getenv("SMTP_PASSWORD"),
+            smtp_use_starttls=_get_bool("SMTP_USE_STARTTLS", True),
+            smtp_use_ssl=_get_bool("SMTP_USE_SSL", False),
+            email_from=os.getenv("EMAIL_FROM"),
+            email_to=_get_csv("EMAIL_TO"),
             openalex_mailto=os.getenv("OPENALEX_MAILTO"),
             push_frequency=os.getenv("PUSH_FREQUENCY", "weekly").strip().lower(),
             push_weekday=_get_int("PUSH_WEEKDAY", 0),

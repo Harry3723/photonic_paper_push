@@ -6,6 +6,7 @@ from pathlib import Path
 
 from photonic_paper_push.config import Config
 from photonic_paper_push.constants import ALLOWED_SOURCES, SEARCH_TERMS
+from photonic_paper_push.email_sender import EmailSender
 from photonic_paper_push.history import HistoryStore
 from photonic_paper_push.models import JournalMetrics, PaperCandidate, RunResult
 from photonic_paper_push.openalex import OpenAlexClient
@@ -19,11 +20,21 @@ class PaperPushService:
         self.config = config
         self.client = OpenAlexClient(mailto=config.openalex_mailto)
         self.history = HistoryStore(config.history_path)
-        self.sender = PushplusSender(
+        self.pushplus_sender = PushplusSender(
             token=config.pushplus_token,
             topic=config.pushplus_topic,
             api_url=config.pushplus_api_url,
             max_bytes=config.pushplus_max_bytes,
+        )
+        self.email_sender = EmailSender(
+            smtp_host=config.smtp_host,
+            smtp_port=config.smtp_port,
+            smtp_username=config.smtp_username,
+            smtp_password=config.smtp_password,
+            smtp_use_starttls=config.smtp_use_starttls,
+            smtp_use_ssl=config.smtp_use_ssl,
+            email_from=config.email_from,
+            email_to=config.email_to,
         )
 
     def _load_journal_metrics(self) -> dict[str, JournalMetrics]:
@@ -137,7 +148,6 @@ class PaperPushService:
         report = render_report(now, recent_selected, archive_selected)
         report_path = self._write_report(report, now)
 
-        pushed = False
         if dry_run:
             message = (
                 f"dry-run completed. recent_bucket_candidates={len(recent_candidates)}, "
@@ -152,12 +162,31 @@ class PaperPushService:
                 report_path=str(report_path),
             )
 
-        if self.sender.is_available():
-            title = f"Photonic Paper Weekly Push - {now.strftime('%Y-%m-%d')}"
-            self.sender.send(report, title)
-            pushed = True
+        title = f"Photonic Paper Weekly Push - {now.strftime('%Y-%m-%d')}"
+        delivered = False
+        channel_results: list[str] = []
 
-        if pushed:
+        if self.pushplus_sender.is_available():
+            try:
+                self.pushplus_sender.send(report, title)
+                delivered = True
+                channel_results.append("pushplus:ok")
+            except Exception as exc:
+                channel_results.append(f"pushplus:error:{exc}")
+        else:
+            channel_results.append("pushplus:skipped")
+
+        if self.email_sender.is_available():
+            try:
+                self.email_sender.send(report, title)
+                delivered = True
+                channel_results.append("email:ok")
+            except Exception as exc:
+                channel_results.append(f"email:error:{exc}")
+        else:
+            channel_results.append("email:skipped")
+
+        if delivered:
             self.history.record_run(
                 generated_at=now,
                 recent_papers=[paper for paper, _ in recent_selected],
@@ -168,13 +197,14 @@ class PaperPushService:
         message = (
             f"Run completed. recent_bucket_candidates={len(recent_candidates)}, "
             f"archive_bucket_candidates={len(archive_candidates)}, "
-            f"selected={len(recent_selected) + len(archive_selected)}."
+            f"selected={len(recent_selected) + len(archive_selected)}. "
+            f"channels={','.join(channel_results)}."
         )
-        if not pushed:
-            message += " PushPlus was not sent because PUSHPLUS_TOKEN is not configured."
+        if not delivered:
+            message += " No delivery channel succeeded."
 
         return RunResult(
-            success=True,
+            success=delivered,
             skipped=False,
             message=message,
             report=report,
