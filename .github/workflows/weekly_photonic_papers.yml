@@ -1,0 +1,66 @@
+name: Weekly Photonic Paper Push
+
+on:
+  schedule:
+    - cron: "0 15 * * 1"
+    - cron: "0 16 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only generate report without PushPlus sending"
+        required: false
+        default: false
+        type: boolean
+      force:
+        description: "Run even if today is not the configured weekday"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run paper push
+        env:
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+          PUSHPLUS_TOPIC: ${{ secrets.PUSHPLUS_TOPIC }}
+          OPENALEX_MAILTO: ${{ secrets.OPENALEX_MAILTO }}
+          TIMEZONE: America/Chicago
+          PUSH_FREQUENCY: weekly
+          PUSH_WEEKDAY: 0
+          PUSH_HOUR: 10
+          PUSH_MINUTE: 0
+          PUSH_WINDOW_MINUTES: 30
+        run: |
+          FORCE_ARG=""
+          DRY_RUN_ARG=""
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then
+            FORCE_ARG="--force"
+          fi
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            DRY_RUN_ARG="--dry-run --print-report"
+          fi
+          python main.py $FORCE_ARG $DRY_RUN_ARG
+
+      - name: Upload reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: photonic-paper-report
+          path: reports/
